@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI
+from backend.app.routes.upload import router as upload_router
 
 # Create FastAPI application
 app = FastAPI(
@@ -7,7 +8,7 @@ app = FastAPI(
     description="Backend API for WorldForge Simulator",
     version="1.0.0"
 )
-
+app.include_router(upload_router)
 # Homepage endpoint
 @app.get("/")
 def home():
