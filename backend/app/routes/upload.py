@@ -1,16 +1,13 @@
 
 from fastapi import APIRouter, UploadFile, File, HTTPException
 from PIL import Image, UnidentifiedImageError
-from pathlib import Path
 from uuid import uuid4
+from backend.app.config import UPLOAD_DIR, MAX_FILE_SIZE
 from io import BytesIO
 
 router = APIRouter(prefix="/api/v1", tags=["Image Upload"])
 
-UPLOAD_DIR = Path("data/uploads")
-UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
-MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
 
 
 @router.post("/upload-image")

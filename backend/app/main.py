@@ -1,15 +1,23 @@
 
 from fastapi import FastAPI
 from backend.app.routes.upload import router as upload_router
+from backend.app.config import (
+    API_TITLE,
+    API_DESCRIPTION,
+    API_VERSION
+)
 
 # Create FastAPI application
 app = FastAPI(
-    title="WorldForge API",
-    description="Backend API for WorldForge Simulator",
-    version="1.0.0"
+    title=API_TITLE,
+    description=API_DESCRIPTION,
+    version=API_VERSION
 )
+
+# Register API routes
 app.include_router(upload_router)
-# Homepage endpoint
+
+
 @app.get("/")
 def home():
     return {
@@ -17,7 +25,7 @@ def home():
         "status": "Running"
     }
 
-# Backend health check
+
 @app.get("/health")
 def health_check():
     return {
