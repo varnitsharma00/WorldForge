@@ -1,5 +1,6 @@
 
-from fastapi import APIRouter, status
+
+from fastapi import APIRouter, status, HTTPException
 
 from backend.app.models.session import SimulationSession
 from backend.app.session_store import sessions
@@ -24,3 +25,36 @@ def create_session():
     sessions[session.session_id] = session
 
     return session
+@router.get(
+    "/{session_id}",
+    response_model=SimulationSession
+)
+def get_session(session_id: str):
+
+    # Check whether the session exists
+    if session_id not in sessions:
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found"
+        )
+
+    # Return the requested session
+    return sessions[session_id]
+
+@router.delete("/{session_id}")
+def delete_session(session_id: str):
+
+    # Check whether the session exists
+    if session_id not in sessions:
+        raise HTTPException(
+            status_code=404,
+            detail="Session not found"
+        )
+
+    # Delete the session
+    del sessions[session_id]
+
+    return {
+        "message": "Session deleted successfully",
+        "session_id": session_id
+    }
