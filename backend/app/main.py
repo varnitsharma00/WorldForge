@@ -1,5 +1,6 @@
 
 from fastapi import FastAPI
+from backend.app.routes.sessions import router as sessions_router
 from backend.app.routes.upload import router as upload_router
 from backend.app.config import (
     API_TITLE,
@@ -16,6 +17,7 @@ app = FastAPI(
 
 # Register API routes
 app.include_router(upload_router)
+app.include_router(sessions_router)
 
 
 @app.get("/")
