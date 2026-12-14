@@ -60,7 +60,6 @@ class TestSessionAPI(unittest.TestCase):
             "Session deleted successfully"
         )
 
-        # Verify that the session is deleted
         get_response = self.client.get(
             f"/api/v1/sessions/{session_id}"
         )
@@ -77,6 +76,31 @@ class TestSessionAPI(unittest.TestCase):
             response.json()["detail"],
             "Session not found"
         )
+
+    # Test listing when no sessions exist
+    def test_list_empty_sessions(self):
+        response = self.client.get("/api/v1/sessions/")
+
+        self.assertEqual(response.status_code, 200)
+
+        data = response.json()
+
+        self.assertEqual(data["total"], 0)
+        self.assertEqual(data["sessions"], [])
+
+    # Test listing multiple sessions
+    def test_list_multiple_sessions(self):
+        self.client.post("/api/v1/sessions")
+        self.client.post("/api/v1/sessions")
+
+        response = self.client.get("/api/v1/sessions/")
+
+        self.assertEqual(response.status_code, 200)
+
+        data = response.json()
+
+        self.assertEqual(data["total"], 2)
+        self.assertEqual(len(data["sessions"]), 2)
 
 
 if __name__ == "__main__":
