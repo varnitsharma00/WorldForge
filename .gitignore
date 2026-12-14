@@ -232,3 +232,13 @@ __pycache__/
 # Uploaded simulation images
 data/uploads/*
 !data/uploads/.gitkeep
+# Frontend dependencies and build output
+node_modules/
+dist/
+frontend/frontend/node_modules/
+frontend/frontend/dist/
+
+# Environment files
+.env
+.env.*
+!.env.example
