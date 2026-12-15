@@ -53,6 +53,10 @@ for json_path in json_files:
 
     for frame_number, action in actions.items():
 
+        # Skip initial action entry as specified by the dataset
+        if int(frame_number) == 0:
+            continue
+
         position = action.get("pos")
 
         # Support both metadata formats
