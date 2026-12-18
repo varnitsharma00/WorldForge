@@ -2,9 +2,11 @@
 import unittest
 
 from fastapi.testclient import TestClient
+from PIL import Image
 
 from backend.app.main import app
 from backend.app.generation_store import generation_jobs
+from backend.app.config import UPLOAD_DIR
 
 
 class TestGenerationAPI(unittest.TestCase):
@@ -107,6 +109,35 @@ class TestGenerationAPI(unittest.TestCase):
         )
 
         self.assertEqual(response.status_code, 404)
+
+    def test_generation_with_valid_uploaded_image(self):
+        filename = "test-generation-image.jpg"
+        image_path = UPLOAD_DIR / filename
+
+        try:
+            Image.new("RGB", (32, 32), color="blue").save(image_path)
+
+            response = self.client.post(
+                "/api/generation",
+                data={
+                    "prompt": "Test warehouse",
+                    "image_filenames": '["test-generation-image.jpg"]'
+                }
+            )
+
+            self.assertEqual(response.status_code, 202)
+
+            data = response.json()
+
+            self.assertEqual(
+                data["image_filenames"],
+                [filename]
+            )
+            self.assertEqual(data["status"], "queued")
+
+        finally:
+            if image_path.exists():
+                image_path.unlink()
 
 
 if __name__ == "__main__":
