@@ -3,6 +3,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.app.routes.sessions import router as sessions_router
 from backend.app.routes.upload import router as upload_router
+from backend.app.routes.signaling import router as signaling_router
 from backend.app.config import (
     API_TITLE,
     API_DESCRIPTION,
@@ -29,6 +30,7 @@ app.add_middleware(
 app.include_router(upload_router)
 app.include_router(sessions_router)
 app.include_router(generation_router)
+app.include_router(signaling_router)
 
 @app.get("/")
 def home():
