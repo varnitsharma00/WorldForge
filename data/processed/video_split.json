@@ -1,0 +1,19 @@
+{
+    "seed": 42,
+    "train_videos": [
+        "seed_3_part_3",
+        "seed_189_part_189",
+        "seed_188_part_188",
+        "seed_4_part_4",
+        "seed_1_part_1",
+        "seed_2_part_2",
+        "seed_5_part_5",
+        "seed_190_part_190"
+    ],
+    "validation_videos": [
+        "seed_186_part_186"
+    ],
+    "test_videos": [
+        "seed_187_part_187"
+    ]
+}
