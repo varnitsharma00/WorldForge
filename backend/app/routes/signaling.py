@@ -5,15 +5,16 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from aiortc import RTCPeerConnection, RTCSessionDescription
 from aiortc.sdp import candidate_from_sdp
 
-router = APIRouter(tags=["WebRTC Signaling"])
+from backend.app.models.action import ActionType, ACTION_TO_ID
+from backend.app.session_store import get_session, record_action
 
+router = APIRouter(tags=["WebRTC Signaling"])
 logger = logging.getLogger(__name__)
 
 
 @router.websocket("/ws/signaling")
 async def signaling_endpoint(websocket: WebSocket):
     await websocket.accept()
-
     peer = RTCPeerConnection()
     pending_candidates = []
 
@@ -140,10 +141,31 @@ async def signaling_endpoint(websocket: WebSocket):
                     })
 
             elif message_type == "controls":
-                keys = message.get("keys", [])
+                # Preserve the existing keyboard-control format.
+                if "actions" not in message and "session_id" not in message:
+                    keys = message.get("keys", [])
 
-                if not isinstance(keys, list) or not all(
-                    isinstance(key, str) for key in keys
+                    if (
+                        not isinstance(keys, list)
+                        or not all(isinstance(key, str) for key in keys)
+                    ):
+                        await websocket.send_json({
+                            "type": "error",
+                            "message": "Invalid controls payload"
+                        })
+                        continue
+
+                    logger.info("Received simulation controls: %s", keys)
+                    continue
+
+                session_id = message.get("session_id")
+                actions = message.get("actions")
+
+                if (
+                    not isinstance(session_id, str)
+                    or not session_id.strip()
+                    or not isinstance(actions, list)
+                    or not all(isinstance(action, str) for action in actions)
                 ):
                     await websocket.send_json({
                         "type": "error",
@@ -151,7 +173,38 @@ async def signaling_endpoint(websocket: WebSocket):
                     })
                     continue
 
-                logger.info("Received simulation controls: %s", keys)
+                session = get_session(session_id)
+
+                if session is None:
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": "Session not found"
+                    })
+                    continue
+
+                try:
+                    validated_actions = [
+                        ActionType(action) for action in actions
+                    ]
+                except ValueError:
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": "Invalid simulation action"
+                    })
+                    continue
+
+                for action in validated_actions:
+                    record_action(session_id, action.value)
+
+                await websocket.send_json({
+                    "type": "controls-accepted",
+                    "session_id": session_id,
+                    "actions": [action.value for action in validated_actions],
+                    "action_ids": [
+                        ACTION_TO_ID[action] for action in validated_actions
+                    ],
+                    "stored_actions": session.actions
+                })
 
             else:
                 await websocket.send_json({
@@ -164,7 +217,6 @@ async def signaling_endpoint(websocket: WebSocket):
 
     except Exception:
         logger.exception("WebRTC signaling error")
-
         try:
             await websocket.send_json({
                 "type": "error",
