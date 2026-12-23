@@ -90,3 +90,9 @@ export async function getHistory() {
 }
 
 export { API_BASE };
+
+export async function createSimulationSession() {
+  return request("/v1/sessions", {
+    method: "POST"
+  });
+}
