@@ -1,0 +1,47 @@
+{
+    "training_videos": [
+        "seed_188_part_188",
+        "seed_189_part_189",
+        "seed_190_part_190",
+        "seed_1_part_1",
+        "seed_2_part_2",
+        "seed_3_part_3",
+        "seed_4_part_4",
+        "seed_5_part_5"
+    ],
+    "feature_names": [
+        "pitch_delta",
+        "yaw_delta",
+        "pos_x",
+        "pos_y",
+        "pos_z"
+    ],
+    "mean": [
+        0.0005894792266190052,
+        0.0473007969558239,
+        -273.5508728027344,
+        64.04082489013672,
+        216.7421875
+    ],
+    "std": [
+        0.29409700632095337,
+        1.7942122220993042,
+        504.1006774902344,
+        7.365840435028076,
+        713.855224609375
+    ],
+    "categorical_encoding": {
+        "ws": 3,
+        "ad": 3,
+        "scs": 4
+    },
+    "pre_pitch_scale": 90.0,
+    "pre_yaw_encoding": "sin_cos_degrees",
+    "continuous_feature_indices": [
+        5,
+        6,
+        7,
+        8,
+        9
+    ]
+}
