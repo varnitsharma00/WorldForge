@@ -338,6 +338,7 @@ class ActionConditionedDiT(nn.Module):
         action_valid_mask: Optional[torch.Tensor],
         batch_size: int,
         device: torch.device,
+        camera_valid_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
 
         if action_features is not None:
@@ -363,6 +364,28 @@ class ActionConditionedDiT(nn.Module):
                 device=device,
                 dtype=self.action_feature_encoder[1].weight.dtype,
             )
+
+            if camera_valid_mask is not None:
+                if self.action_feature_dim < 15:
+                    raise ValueError(
+                        "camera_valid_mask requires at least 15 action features"
+                    )
+                if camera_valid_mask.shape != features.shape[:2]:
+                    raise ValueError(
+                        "camera_valid_mask must have shape [B, G]"
+                    )
+                if camera_valid_mask.dtype != torch.bool:
+                    raise ValueError(
+                        "camera_valid_mask must have dtype torch.bool"
+                    )
+
+                camera_mask = camera_valid_mask.to(device=device)
+                features = features.clone()
+                features[..., 10:15] = (
+                    features[..., 10:15]
+                    * camera_mask.unsqueeze(-1).to(features.dtype)
+                )
+
             encoded = self.action_feature_encoder(features)
 
             if action_valid_mask is None:
@@ -383,6 +406,8 @@ class ActionConditionedDiT(nn.Module):
 
         if action_valid_mask is not None:
             raise ValueError("action_valid_mask requires action_features")
+        if camera_valid_mask is not None:
+            raise ValueError("camera_valid_mask requires action_features")
 
         if action_ids is not None:
             if action_ids.shape != (batch_size,):
@@ -409,6 +434,7 @@ class ActionConditionedDiT(nn.Module):
         timesteps: torch.Tensor,
         action_features: Optional[torch.Tensor] = None,
         action_valid_mask: Optional[torch.Tensor] = None,
+        camera_valid_mask: Optional[torch.Tensor] = None,
     ) -> torch.Tensor:
         if latent_history.ndim != 5:
             raise ValueError("latent_history must have shape [B, C, T, H, W]")
@@ -442,6 +468,7 @@ class ActionConditionedDiT(nn.Module):
             action_valid_mask=action_valid_mask,
             batch_size=b,
             device=latent_history.device,
+            camera_valid_mask=camera_valid_mask,
         )
 
         time_condition = self.timestep_embed(timesteps)

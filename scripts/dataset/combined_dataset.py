@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 import torch
@@ -65,10 +64,12 @@ class WorldForgeCombinedDataset:
         raw_features = action_sample["action_features"]
         valid_mask = action_sample["action_valid_mask"]
         padding_mask = action_sample["padding_mask"]
+        camera_valid_mask = action_sample["camera_valid_mask"]
 
         processed_features = self.preprocessor(
             raw_features,
             valid_mask,
+            camera_valid_mask,
         )
 
         if tuple(processed_features.shape) != (4, 18):
@@ -83,6 +84,7 @@ class WorldForgeCombinedDataset:
             "action_features": processed_features,
             "action_valid_mask": valid_mask,
             "padding_mask": padding_mask,
+            "camera_valid_mask": camera_valid_mask,
             "meta": meta,
         }
 
@@ -102,5 +104,14 @@ def worldforge_collate_fn(samples):
         "padding_mask": torch.stack(
             [s["padding_mask"] for s in samples]
         ),
+        "camera_valid_mask": torch.stack([
+            s.get(
+                "camera_valid_mask",
+                torch.zeros_like(
+                    s["action_valid_mask"], dtype=torch.bool
+                ),
+            )
+            for s in samples
+        ]),
         "meta": [s["meta"] for s in samples],
     }

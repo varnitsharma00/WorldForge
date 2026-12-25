@@ -1,5 +1,4 @@
-
-from pathlib import Path
+﻿from pathlib import Path
 from collections import Counter
 import json
 import torch
@@ -9,12 +8,13 @@ class WorldForgeGroupedActionAdapter:
     """
     Groups 17 frame-level actions into 4 latent-transition actions.
 
-    Proposed aggregation:
+    Aggregation:
     - ws, ad, scs: mode
     - pitch_delta, yaw_delta: sum
-    - pre_pitch, pre_yaw, pos_x, pos_y, pos_z: last valid value
+    - camera angles and position: last valid value
 
-    Original actions are preserved in metadata.
+    camera_valid_mask is False if any real action in a group
+    lacks pre_pitch or pre_yaw.
     """
 
     GROUPS = [(1, 4), (5, 8), (9, 12), (13, 16)]
@@ -29,6 +29,22 @@ class WorldForgeGroupedActionAdapter:
     def __len__(self):
         return len(self.records)
 
+    @staticmethod
+    def _position(action):
+        if "pos" in action:
+            pos = action["pos"]
+            if not isinstance(pos, (list, tuple)) or len(pos) != 3:
+                raise ValueError("Action 'pos' must contain exactly 3 values.")
+            return [float(value) for value in pos]
+
+        keys = ("pos_x", "pos_y", "pos_z")
+        if all(key in action for key in keys):
+            return [float(action[key]) for key in keys]
+
+        raise ValueError(
+            "Action must contain either 'pos' or pos_x, pos_y, pos_z."
+        )
+
     def __getitem__(self, index):
         record = self.records[index]
         entries = record["aligned_actions"]
@@ -36,16 +52,19 @@ class WorldForgeGroupedActionAdapter:
         action_vectors = []
         valid_masks = []
         padding_masks = []
+        camera_valid_masks = []
 
         for start, end in self.GROUPS:
             selected = entries[start:end + 1]
 
             valid = [
-                e["action"] for e in selected
-                if e["action"] is not None
+                entry["action"] for entry in selected
+                if entry["action"] is not None
             ]
 
-            padded = any(e["is_padding"] for e in selected)
+            padded = any(
+                entry.get("is_padding", False) for entry in selected
+            )
 
             if not valid:
                 raise ValueError(
@@ -58,25 +77,50 @@ class WorldForgeGroupedActionAdapter:
 
             last = valid[-1]
 
-            pitch_delta = sum(float(a["pitch_delta"]) for a in valid)
-            yaw_delta = sum(float(a["yaw_delta"]) for a in valid)
+            # Camera data is usable only when every real action in
+            # this transition group provides both camera-angle fields.
+            camera_available = all(
+                "pre_pitch" in action and "pre_yaw" in action
+                for action in valid
+            )
+
+            if camera_available:
+                pre_pitch = float(last["pre_pitch"])
+                pre_yaw = float(last["pre_yaw"])
+            else:
+                # Neutral placeholders only. The validity mask prevents
+                # these placeholders from being treated as real data.
+                pre_pitch = 0.0
+                pre_yaw = 0.0
+
+            pitch_delta = sum(
+                float(action.get("pitch_delta", 0.0))
+                for action in valid
+            )
+            yaw_delta = sum(
+                float(action.get("yaw_delta", 0.0))
+                for action in valid
+            )
+
+            pos_x, pos_y, pos_z = self._position(last)
 
             vector = [
                 float(ws),
                 float(ad),
                 float(scs),
-                float(last["pre_pitch"]),
-                float(last["pre_yaw"]),
+                pre_pitch,
+                pre_yaw,
                 pitch_delta,
                 yaw_delta,
-                float(last["pos_x"]),
-                float(last["pos_y"]),
-                float(last["pos_z"]),
+                pos_x,
+                pos_y,
+                pos_z,
             ]
 
             action_vectors.append(vector)
-            valid_masks.append(len(valid) > 0)
+            valid_masks.append(True)
             padding_masks.append(padded)
+            camera_valid_masks.append(camera_available)
 
         return {
             "action_features": torch.tensor(
@@ -87,6 +131,9 @@ class WorldForgeGroupedActionAdapter:
             ),
             "padding_mask": torch.tensor(
                 padding_masks, dtype=torch.bool
+            ),
+            "camera_valid_mask": torch.tensor(
+                camera_valid_masks, dtype=torch.bool
             ),
             "meta": {
                 "video_name": record["video_name"],
