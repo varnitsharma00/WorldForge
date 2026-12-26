@@ -96,5 +96,38 @@ class TestAlignmentValidator(unittest.TestCase):
         self.assertIn("Expected 17 action entries", output)
 
 
+
+    def test_negative_frame_index_fails(self):
+        record = make_record()
+        record["input_frame_indices"][0] = -1
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("cannot be negative", output)
+
+    def test_invalid_padding_type_fails(self):
+        record = make_record()
+        record["aligned_actions"][2]["is_padding"] = "false"
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("is_padding must be boolean", output)
+
+    def test_missing_action_fields_fails(self):
+        record = make_record()
+        del record["aligned_actions"][2]["action"]["ws"]
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("missing action fields", output)
+
+    def test_missing_position_fails(self):
+        record = make_record()
+        del record["aligned_actions"][2]["action"]["pos"]
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("missing position", output)
+
 if __name__ == "__main__":
     unittest.main()

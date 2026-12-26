@@ -86,6 +86,10 @@ def validate(mapping_file, latent_root=None, check_tensors=False):
                 errors.append(
                     f"Line {line_number}: Frame indices must be integers."
                 )
+            elif any(frame < 0 for frame in frames):
+                errors.append(
+                    f"Line {line_number}: Frame indices cannot be negative."
+                )
             elif any(b <= a for a, b in zip(frames, frames[1:])):
                 errors.append(
                     f"Line {line_number}: Frame indices are not strictly increasing."
@@ -108,6 +112,13 @@ def validate(mapping_file, latent_root=None, check_tensors=False):
                 )
                 continue
 
+            if "is_padding" in entry and not isinstance(
+                entry["is_padding"], bool
+            ):
+                errors.append(
+                    f"Line {line_number}: Entry {index} is_padding must be boolean."
+                )
+
             if "action" not in entry:
                 errors.append(
                     f"Line {line_number}: Entry {index} missing 'action'."
@@ -119,6 +130,45 @@ def validate(mapping_file, latent_root=None, check_tensors=False):
                     f"Line {line_number}: Entry {index} action must be "
                     "an object or null."
                 )
+
+            action = entry.get("action")
+            if isinstance(action, dict):
+                missing_action_fields = [
+                    key for key in ("ws", "ad", "scs")
+                    if key not in action
+                ]
+
+                has_position = (
+                    "pos" in action
+                    or all(key in action for key in (
+                        "pos_x", "pos_y", "pos_z"
+                    ))
+                )
+
+                if missing_action_fields:
+                    errors.append(
+                        f"Line {line_number}: Entry {index} missing "
+                        f"action fields: {missing_action_fields}."
+                    )
+
+                if not has_position:
+                    errors.append(
+                        f"Line {line_number}: Entry {index} missing position."
+                    )
+                elif "pos" in action:
+                    pos = action["pos"]
+                    if (
+                        not isinstance(pos, (list, tuple))
+                        or len(pos) != 3
+                        or any(
+                            not isinstance(v, (int, float))
+                            or isinstance(v, bool)
+                            for v in pos
+                        )
+                    ):
+                        errors.append(
+                            f"Line {line_number}: Entry {index} has invalid pos."
+                        )
 
             if entry.get("action") is None and not entry.get(
                 "is_padding", False
