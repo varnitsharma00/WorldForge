@@ -129,5 +129,85 @@ class TestAlignmentValidator(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("missing position", output)
 
+    def test_reserved_entry_zero_null_unpadded_passes(self):
+        record = make_record()
+        record["aligned_actions"][0] = {
+            "input_position": 0,
+            "video_frame_index": 0,
+            "action_frame_number": None,
+            "is_padding": False,
+            "action": None,
+        }
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 0)
+
+    def test_repeated_trailing_padded_frame_passes(self):
+        record = make_record()
+        record["input_frame_indices"][16] = record["input_frame_indices"][15]
+        record["aligned_actions"][16] = {
+            "input_position": 16,
+            "video_frame_index": record["input_frame_indices"][16],
+            "action_frame_number": None,
+            "is_padding": True,
+            "action": None,
+        }
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 0)
+
+    def test_repeated_unpadded_frame_fails(self):
+        record = make_record()
+        record["input_frame_indices"][16] = record["input_frame_indices"][15]
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("strictly increasing", output)
+
+    def test_decreasing_padded_frame_fails(self):
+        record = make_record()
+        record["input_frame_indices"][16] = record["input_frame_indices"][10]
+        record["aligned_actions"][16] = {
+            "input_position": 16,
+            "video_frame_index": record["input_frame_indices"][16],
+            "action_frame_number": None,
+            "is_padding": True,
+            "action": None,
+        }
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("strictly increasing", output)
+
+    def test_bool_false_video_frame_index_at_entry_zero_fails(self):
+        record = make_record()
+        record["aligned_actions"][0] = {
+            "input_position": 0,
+            "video_frame_index": False,
+            "action_frame_number": None,
+            "is_padding": False,
+            "action": None,
+        }
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("not marked as padding", output)
+
+    def test_padding_followed_by_non_padding_fails(self):
+        record = make_record()
+        record["input_frame_indices"][15] = record["input_frame_indices"][14]
+        record["input_frame_indices"][16] = record["input_frame_indices"][14] + 1
+        record["aligned_actions"][15] = {
+            "input_position": 15,
+            "video_frame_index": record["input_frame_indices"][15],
+            "action_frame_number": None,
+            "is_padding": True,
+            "action": None,
+        }
+        self.write_records([record])
+        result, output = self.run_validator()
+        self.assertEqual(result, 1)
+        self.assertIn("follows padding", output)
+
 if __name__ == "__main__":
     unittest.main()

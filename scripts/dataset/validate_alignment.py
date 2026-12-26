@@ -90,10 +90,27 @@ def validate(mapping_file, latent_root=None, check_tensors=False):
                 errors.append(
                     f"Line {line_number}: Frame indices cannot be negative."
                 )
-            elif any(b <= a for a, b in zip(frames, frames[1:])):
+            elif any(b < a for a, b in zip(frames, frames[1:])):
                 errors.append(
                     f"Line {line_number}: Frame indices are not strictly increasing."
                 )
+            else:
+                for pos in range(1, len(frames)):
+                    if frames[pos] == frames[pos - 1]:
+                        is_trailing_padding = (
+                            isinstance(actions, list)
+                            and len(actions) == len(frames)
+                            and all(
+                                isinstance(actions[k], dict)
+                                and actions[k].get("is_padding", False) is True
+                                for k in range(pos, len(frames))
+                            )
+                        )
+                        if not is_trailing_padding:
+                            errors.append(
+                                f"Line {line_number}: Frame indices are not strictly increasing."
+                            )
+                            break
 
         if not isinstance(actions, list):
             errors.append(f"Line {line_number}: aligned_actions must be a list.")
@@ -105,6 +122,7 @@ def validate(mapping_file, latent_root=None, check_tensors=False):
                 f"found {len(actions)}."
             )
 
+        padding_started = False
         for index, entry in enumerate(actions):
             if not isinstance(entry, dict):
                 errors.append(
@@ -117,6 +135,12 @@ def validate(mapping_file, latent_root=None, check_tensors=False):
             ):
                 errors.append(
                     f"Line {line_number}: Entry {index} is_padding must be boolean."
+                )
+            elif entry.get("is_padding", False) is True:
+                padding_started = True
+            elif padding_started:
+                errors.append(
+                    f"Line {line_number}: Non-padding entry {index} follows padding."
                 )
 
             if "action" not in entry:
@@ -173,10 +197,18 @@ def validate(mapping_file, latent_root=None, check_tensors=False):
             if entry.get("action") is None and not entry.get(
                 "is_padding", False
             ):
-                errors.append(
-                    f"Line {line_number}: Null action at entry {index} "
-                    "is not marked as padding."
+                video_frame_index = entry.get("video_frame_index")
+                is_reserved_initial = (
+                    type(index) is int
+                    and index == 0
+                    and type(video_frame_index) is int
+                    and video_frame_index == 0
                 )
+                if not is_reserved_initial:
+                    errors.append(
+                        f"Line {line_number}: Null action at entry {index} "
+                        "is not marked as padding."
+                    )
 
             if entry.get("is_padding", False) and entry.get("action") is not None:
                 warnings.append(
